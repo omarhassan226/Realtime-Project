@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Real-Time Requests, Notifications & Live Chat Lab</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <!-- Auth View (Login & Register) -->
+    <div id="authView" class="auth-screen">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-dot"></span>
+          <span>Realtime Requests &amp; Chat</span>
+        </div>
+
+        <div class="auth-tabs">
+          <button id="tabLoginBtn" class="auth-tab active" type="button">Login</button>
+          <button id="tabRegisterBtn" class="auth-tab" type="button">Register</button>
+        </div>
+
+        <div id="authError" class="auth-error hidden"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="form-grid">
+          <div class="form-group">
+            <label for="loginEmail">Email</label>
+            <input id="loginEmail" type="email" placeholder="ahmed.it@company.com" required />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" placeholder="••••••" required />
+          </div>
+          <button class="btn btn-primary" type="submit">Sign In</button>
+
+          <div class="demo-accounts">
+            <span class="muted-text">Quick fill demo accounts (password: 123456):</span>
+            <div class="demo-btns">
+              <button class="btn btn-secondary btn-xs" type="button" data-demo="ahmed.it@company.com">Ahmed (Admin · IT)</button>
+              <button class="btn btn-secondary btn-xs" type="button" data-demo="karim.it@company.com">Karim (Member · IT)</button>
+              <button class="btn btn-secondary btn-xs" type="button" data-demo="omar.hr@company.com">Omar (Manager · HR)</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="form-grid hidden">
+          <div class="form-group">
+            <label for="regName">Full Name</label>
+            <input id="regName" type="text" placeholder="e.g. Ali Mohamed" required />
+          </div>
+          <div class="form-group">
+            <label for="regEmail">Email</label>
+            <input id="regEmail" type="email" placeholder="ali@company.com" required />
+          </div>
+          <div class="form-group">
+            <label for="regPassword">Password (min 6 chars)</label>
+            <input id="regPassword" type="password" minlength="6" placeholder="••••••" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="regDept">Department</label>
+              <select id="regDept" required></select>
+            </div>
+            <div class="form-group">
+              <label for="regRole">Role</label>
+              <select id="regRole" required>
+                <option value="member">Member</option>
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Create Account</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main App View -->
+    <div id="appView" class="app-shell hidden">
+    <!-- Top Navigation -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>Realtime Requests &amp; Chat</span>
+        </div>
+        <span id="socketStatusBadge" class="badge badge-muted">Disconnected</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="current-user-pill">
+          <span id="currentUserName">User</span>
+          <span id="currentUserRole" class="badge badge-purple">MEMBER</span>
+          <span id="currentUserDept" class="badge badge-info">DEPT</span>
+        </div>
+
+        <button id="openRolesBtn" class="btn btn-secondary hidden" type="button">
+          👥 Manage Roles
+        </button>
+
+        <button id="openSettingsBtn" class="btn btn-secondary" type="button">
+          ⚙ My Notification Settings
+        </button>
+
+        <div class="notif-wrapper">
+          <button id="notifBellBtn" class="btn btn-secondary notif-btn" type="button">
+            🔔 Notifications
+            <span id="notifBadge" class="notif-count hidden">0</span>
+          </button>
+
+          <!-- Notifications Dropdown -->
+          <div id="notifDropdown" class="notif-dropdown hidden">
+            <div class="notif-header">
+              <strong>Notifications</strong>
+              <button id="markAllReadBtn" class="btn-link" type="button">Mark all read</button>
+            </div>
+            <div id="notifList" class="notif-list">
+              <div class="empty-state">No notifications yet.</div>
+            </div>
+          </div>
+        </div>
+
+        <button id="logoutBtn" class="btn btn-secondary" type="button">Logout</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- Column 1: Create Request + Requests List -->
+      <section class="panel panel-left">
+        <div class="panel-section">
+          <h2>New Request</h2>
+          <form id="createRequestForm" class="form-grid">
+            <div class="form-group">
+              <label for="reqTitle">Title</label>
+              <input id="reqTitle" type="text" placeholder="e.g. Need VPN access for new server" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reqDept">Target Department</label>
+                <select id="reqDept" required></select>
+              </div>
+              <div class="form-group">
+                <label for="reqCategory">Category</label>
+                <select id="reqCategory">
+                  <option value="general">General</option>
+                  <option value="hardware">Hardware</option>
+                  <option value="software">Software</option>
+                  <option value="access">Access / Security</option>
+                  <option value="payroll">Payroll</option>
+                  <option value="facilities">Facilities</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reqPriority">Priority</label>
+                <select id="reqPriority">
+                  <option value="low">Low</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="reqRoutingMode">Notification Routing</label>
+                <select id="reqRoutingMode">
+                  <option value="ALL_DEPARTMENT">All Department Members</option>
+                  <option value="SPECIFIC_USERS">Specific Users in Dept</option>
+                  <option value="BY_SETTINGS">Auto (By User Settings)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Shown only when SPECIFIC_USERS is selected -->
+            <div id="specificUsersBox" class="form-group hidden">
+              <label>Select Target Users in Department:</label>
+              <div id="specificUsersList" class="checkbox-list"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="reqDesc">Description</label>
+              <textarea id="reqDesc" rows="2" placeholder="Optional details..."></textarea>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Open Request &amp; Dispatch</button>
+          </form>
+        </div>
+
+        <div class="panel-section flex-grow">
+          <div class="section-header">
+            <h2>Requests</h2>
+            <select id="filterDeptSelect" class="compact-select">
+              <option value="">All Departments</option>
+            </select>
+          </div>
+          <div id="requestsList" class="requests-list">
+            <div class="empty-state">Loading requests...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 2: Selected Request & Live Chat -->
+      <section class="panel panel-center">
+        <div id="noRequestSelected" class="empty-center">
+          <h3>Select a Request</h3>
+          <p>Click any request on the left (or open a new one) to inspect its routing audit trail and join its Live Chat room.</p>
+        </div>
+
+        <div id="requestDetailView" class="request-detail hidden">
+          <div class="detail-header">
+            <div>
+              <div class="detail-meta">
+                <span id="detailDeptBadge" class="badge badge-info">DEPT</span>
+                <span id="detailPriorityBadge" class="badge">NORMAL</span>
+                <span id="detailRoutingBadge" class="badge badge-purple">ROUTING</span>
+              </div>
+              <h2 id="detailTitle">Request Title</h2>
+              <p id="detailDesc" class="muted-text"></p>
+            </div>
+            <div class="detail-actions">
+              <label for="detailStatusSelect">Status:</label>
+              <select id="detailStatusSelect">
+                <option value="open">Open</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Audit trail of who the Global Engine notified -->
+          <div class="recipients-audit">
+            <strong>Global Engine Resolved Recipients:</strong>
+            <div id="detailRecipients" class="recipients-chips"></div>
+          </div>
+
+          <!-- Live Chat Box -->
+          <div class="chat-container">
+            <div class="chat-header">
+              <span>💬 Live Chat Room</span>
+              <span id="chatRoomLabel" class="muted-text"></span>
+            </div>
+
+            <div id="chatMessages" class="chat-messages"></div>
+            <div id="typingIndicator" class="typing-indicator hidden"></div>
+
+            <form id="chatForm" class="chat-input-row">
+              <input
+                id="chatInput"
+                type="text"
+                placeholder="Type a real-time message..."
+                autocomplete="off"
+                required
+              />
+              <button class="btn btn-primary" type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Global Engine & Socket.IO Live Inspector (For Studying) -->
+      <section class="panel panel-right">
+        <div class="section-header">
+          <h2>🔬 Realtime &amp; Engine Inspector</h2>
+          <button id="clearInspectorBtn" class="btn-link" type="button">Clear</button>
+        </div>
+        <p class="inspector-hint">
+          Watch live Socket.IO events, room joins, online presence, and how the Global Engine resolves recipients.
+        </p>
+
+        <div class="presence-box">
+          <strong>Department Users &amp; Presence</strong>
+          <div id="presenceList" class="presence-list"></div>
+        </div>
+
+        <div id="inspectorLog" class="inspector-log"></div>
+      </section>
+    </main>
+
+    <!-- User Notification Settings Modal -->
+    <div id="settingsModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Notification Settings (<span id="settingsUserName"></span>)</h3>
+          <button id="closeSettingsBtn" class="btn-link" type="button">✕</button>
+        </div>
+        <form id="settingsForm" class="form-grid">
+          <label class="toggle-row">
+            <input id="prefAllDept" type="checkbox" />
+            <span>Receive general department requests</span>
+          </label>
+          <label class="toggle-row">
+            <input id="prefUrgentOnly" type="checkbox" />
+            <span>Urgent / High priority only (when Auto/By-Settings mode is used)</span>
+          </label>
+          <label class="toggle-row">
+            <input id="prefChatNotify" type="checkbox" />
+            <span>Notify me on new chat messages when I'm not in the room</span>
+          </label>
+
+          <div class="form-group">
+            <label>Subscribed Categories (for By-Settings mode):</label>
+            <div id="prefCategoriesBox" class="checkbox-list">
+              <label><input type="checkbox" value="hardware" /> hardware</label>
+              <label><input type="checkbox" value="software" /> software</label>
+              <label><input type="checkbox" value="access" /> access</label>
+              <label><input type="checkbox" value="payroll" /> payroll</label>
+              <label><input type="checkbox" value="facilities" /> facilities</label>
+              <label><input type="checkbox" value="general" /> general</label>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Save Settings</button>
+        </form>
+      </div>
+    </div>
+
+    </div>
+
+    <!-- Role Management Modal (Admin / Manager) -->
+    <div id="rolesModal" class="modal hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h3>👥 Manage Users &amp; Roles</h3>
+          <button id="closeRolesBtn" class="btn-link" type="button">✕</button>
+        </div>
+        <div id="rolesList" class="roles-list"></div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
